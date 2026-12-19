@@ -1,8 +1,43 @@
 using ArgParse
+
+function parse_commandline()
+    argpv = ArgParseSettings()
+
+    @add_arg_table argpv begin
+        "--data_path", "-d"
+            help = "LOOM path to matrix"
+            default = "/matrix"
+        "--var_gene_path", "-g"
+            help = "Loom path to genes"
+            default = "/row_attrs/Gene"
+        "--context", "-c"
+            help = "Context to Apply : One of 'pidc', 'clr' or 'puc'. Note: Any other option defaults to pidc."
+            default = "pidc"
+        "in_file"
+            help = "Path to input file"
+            required = true
+        "out_file"
+            help = "Path to output file"
+            required = true
+    end
+
+    return parse_args(argpv)
+end
+
+input_args = parse_commandline()
+println("Input args : ", input_args)
+# for (arg, val) in input_args
+#    println("   $arg : $val")
+# end
+in_loom::String = input_args["in_file"]
+data_path::String = input_args["data_path"]
+var_gene_path::String = input_args["var_gene_path"]
+r_context::String = input_args["context"]
+out_file::String = input_args["out_file"]
+
 using HDF5
 using NetworkInference
 using InformationMeasures
-
 
 function write_network_csv(file_path::String, inferred_network::InferredNetwork,
                            field_sep=",")
@@ -47,8 +82,6 @@ function get_nodes_raw_data(adata::AbstractMatrix{Float32},
     return nodes
 end
 
-
-
 function get_data_h5ad(data_file::String, data_path::String,
                        var_path::String)
     # Load data path
@@ -57,9 +90,14 @@ function get_data_h5ad(data_file::String, data_path::String,
     return adata, gene_names
 end
 
-
-function pidc_net(nodes::Array{NetworkInference.Node}, output_file::String)
-    inferred_network = InferredNetwork(PIDCNetworkInference(), nodes)
+function pidc_net_nodes(nodes::Array{NetworkInference.Node}, output_file::String, r_context::String)
+    if r_context == "puc"
+        inferred_network = InferredNetwork(PUCNetworkInference(), nodes)
+    elseif r_context == "clr"
+        inferred_network = InferredNetwork(CLRNetworkInference(), nodes)
+    else
+        inferred_network = InferredNetwork(PIDCNetworkInference(), nodes)
+    end
     write_network_csv(output_file, inferred_network)
 end
 
@@ -67,50 +105,16 @@ end
 # nodes = get_nodes(data_file)
 # inferred_network = InferredNetwork(PIDCNetworkInference(), nodes)
 # write_network_file("/nv/hswarm1/schockalingam6/data2/CIBR/output/pidc/simulated.txt", inferred_network)
-function pidc_network(data_file, output_file)
+
+function pidc_network(data_file::String, output_file::String, r_context::String)
     nodes = get_nodes(data_file)
-    inferred_network = InferredNetwork(PIDCNetworkInference(), nodes)
-    write_network_file(output_file, inferred_network)
+    @showtime pidc_net_nodes(nodes, output_file, r_context)
 end
 
-function parse_commandline()
-    argpv = ArgParseSettings()
-
-    @add_arg_table argpv begin
-        "--data_path", "-d"
-        help = "LOOM path to matrix"
-        default = "/matrix"
-        "--var_gene_path", "-g"
-        help = "Loom path to genes"
-        default = "/row_attrs/Gene"
-        "in_file"
-        help = "Path to input file"
-        required = true
-        "out_file"
-        help = "Path to output file"
-        required = true
-    end
-
-    return parse_args(argpv)
-end
-
-function main()
-    input_args = parse_commandline()
-    println("Input args : ", input_args)
-    # for (arg, val) in input_args
-    #    println("   $arg : $val")
-    # end
-    in_loom::String = input_args["in_file"]
-    data_path::String = input_args["data_path"]
-    var_gene_path::String = input_args["var_gene_path"]
-    out_file::String = input_args["out_file"]
-    @showtime adata, gene_names = get_data_h5ad(in_loom, data_path, var_gene_path)
-    @showtime adata = transpose(adata)
-    println("ADATA ", eltype(adata), " ", size(adata))
-    println("GENES ", eltype(gene_names), " ", size(gene_names))
-    @showtime nodes = get_nodes_raw_data(adata, gene_names)
-    println("NODES ", eltype(nodes), " ", size(nodes), " ", nodes[1])
-    @showtime pidc_net(nodes, out_file)
-end
-
-main()
+@showtime adata, gene_names = get_data_h5ad(in_loom, data_path, var_gene_path)
+@showtime adata = transpose(adata)
+println("ADATA ", eltype(adata), " ", size(adata))
+println("GENES ", eltype(gene_names), " ", size(gene_names))
+@showtime nodes = get_nodes_raw_data(adata, gene_names)
+println("NODES ", eltype(nodes), " ", size(nodes), " ", nodes[1])
+@showtime pidc_net_nodes(nodes, out_file, r_context)

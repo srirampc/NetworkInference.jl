@@ -26,6 +26,9 @@ function parse_commandline()
         "--data_path", "-d"
             help = "HDF5 dataset path to datasets"
             default = "/X"
+        "--context", "-c"
+            help = "Context to Apply : One of 'pidc', 'clr' or 'puc'. Note: Any other option defaults to pidc."
+            default = "pidc"
         "input_file"
             help = "Path to input anndata/HDF5/csv file"
             required = true
@@ -47,6 +50,7 @@ var_path = input_args["genes_path"]
 num_genes =  input_args["num_genes"]
 h5_flag = input_args["hdf5"]
 round_digits = input_args["round_digits"]
+r_context = input_args["context"]
 
 # if given, third argument is environment
 if !isnothing(input_args["env"])
@@ -83,8 +87,18 @@ else
 end
  
 # generate network
-println("Building Network h5ad dataset :: ", dataset_file)
-algorithm = NetworkInference.PIDCNetworkInference()
+if r_context == "puc"
+    algorithm = NetworkInference.PUCNetworkInference()
+    println("Setting Network Algorithm to PUC")
+elseif r_context == "clr"
+    algorithm = NetworkInference.CLRNetworkInference()
+    println("Setting Network Algorithm to CLR")
+else
+    algorithm = NetworkInference.PIDCNetworkInference()
+    println("Setting Network Algorithm to default: PUC")
+end
+
+println("Building Network for dataset :: ", dataset_file)
 @time network = NetworkInference.InferredNetwork(algorithm, genes);
  
 
