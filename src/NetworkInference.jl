@@ -22,6 +22,7 @@ export
     PIDCNetworkInference,
     # Functions for inferring networks
     get_nodes,
+    get_node_pairs,
     write_network_file,
     read_network_file,
     get_adjacency_matrix,

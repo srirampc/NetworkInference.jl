@@ -69,6 +69,41 @@ function get_mi_scores(nodes, number_of_nodes, estimator, base)
 
 end
 
+# Get node pairs
+function get_node_pairs(nodes, number_of_nodes, estimator, base)
+
+    function get_mi_and_si(node1, node2, base) # Mutual information and specific information
+        probabilities, probabilities1, probabilities2 = get_joint_probabilities(node1, node2, estimator)
+        mi = apply_mutual_information_formula(probabilities, probabilities1, probabilities2, base)
+        si1 = apply_specific_information_formula(probabilities, probabilities1, probabilities2, 1, base)
+        si2 = apply_specific_information_formula(probabilities, probabilities2, probabilities1, 2, base)
+        return (mi, si1, si2)
+    end
+
+    function get_node_pairs(node1, node2, i, j, base)
+        mi, si1, si2 = get_mi_and_si(node1, node2, base)
+        node_pairs[i, j] = NodePair(mi, si1)
+        node_pairs[j, i] = NodePair(mi, si2)
+    end
+
+    function build_node_pairs()
+        for i in 1 : number_of_nodes
+            for j in i+1 : number_of_nodes
+                get_node_pairs(nodes[i], nodes[j], i, j, base)
+            end
+        end
+    end
+
+
+    node_pairs = Array{NodePair}(undef, number_of_nodes, number_of_nodes)
+
+    println("Bulding node pairs...")
+    @time build_node_pairs()
+
+    return node_pairs
+
+end
+
 # Gets the proportional unique contribution between all pairs of Nodes.
 function get_puc_scores(nodes, number_of_nodes, estimator, base)
 
