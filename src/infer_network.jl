@@ -17,12 +17,17 @@ Arguments:
 * `discretizer="bayesian_blocks"`: algorithm for discretizing the data
 * `estimator="maximum_likelihood"`: algorithm for estimating probabilities
 * `number_of_bins=10`: will be overwritten if using "bayesian_blocks"
+* `number_of_nodes=0`: number of genes to select for network construction
+* `round_digits=nothing`: how many digits to round up the
 
 The "maximum_likelihood" estimator is recommended for PUC and PIDC.
 """
-function get_nodes(data_file_path::String; delim::Union{Char,Bool} = false, discretizer = "bayesian_blocks",
-    estimator = "maximum_likelihood", number_of_bins = 10,
-    round_digits::Union{Nothing, Int} = nothing)
+function get_nodes(data_file_path::String;
+                   delim::Union{Char,Bool} = false,
+                   discretizer = "bayesian_blocks",
+                   estimator = "maximum_likelihood",
+                   number_of_bins = 10,
+                   round_digits::Union{Nothing, Int} = nothing)
 
     if delim == false
         lines = readdlm(open(data_file_path); skipstart = 1)
@@ -44,7 +49,7 @@ end
 """
     get_h5ad_nodes(data_file_path::String; <keyword arguments>)
 
-Gets an array of all Nodes from an anndata h5ad file. It is assumed that the 
+Gets an array of all Nodes from an anndata h5ad file. It is assumed that the
 `var` data entry in anndata has a column named `gene_ids`.
 
 Arguments:
@@ -53,11 +58,13 @@ Arguments:
 * `discretizer="bayesian_blocks"`: algorithm for discretizing the data
 * `estimator="maximum_likelihood"`: algorithm for estimating probabilities
 * `number_of_bins=10`: will be overwritten if using "bayesian_blocks"
+* `number_of_nodes=0`: number of genes to select for network construction
+* `round_digits=nothing`: how many digits to round up the
 
 The "maximum_likelihood" estimator is recommended for PUC and PIDC.
 """
-
-function get_h5ad_nodes(data_file_path::String; var_column::String = "gene_ids",
+function get_h5ad_nodes(data_file_path::String;
+                        var_column::String = "gene_ids",
                         discretizer = "bayesian_blocks",
                         estimator = "maximum_likelihood",
                         number_of_bins = 10,
@@ -98,7 +105,7 @@ end
 """
     get_h5_nodes(data_file_path::String; <keyword arguments>)
 
-Gets an array of all Nodes from an HDF5 file. It is assumed that the 
+Gets an array of all Nodes from an HDF5 file. It is assumed that the
 `var` data entry in anndata has a column named `gene_ids`.
 
 Arguments:
@@ -108,10 +115,11 @@ Arguments:
 * `discretizer="bayesian_blocks"`: algorithm for discretizing the data
 * `estimator="maximum_likelihood"`: algorithm for estimating probabilities
 * `number_of_bins=10`: will be overwritten if using "bayesian_blocks"
+* `number_of_nodes=0`: number of genes to select for network construction
+* `round_digits=nothing`: how many digits to round up the
 
 The "maximum_likelihood" estimator is recommended for PUC and PIDC.
 """
-
 function get_h5_nodes(data_file_path::String;
                       data_path::String = "/X",
                       var_path::String = "/var/gene_ids",
@@ -134,7 +142,7 @@ function get_h5_nodes(data_file_path::String;
     if number_of_nodes > nsize
         number_of_nodes = nsize
     end
-    if number_of_nodes > size(adata, 2) 
+    if number_of_nodes > size(adata, 2)
         println("Number of nodes(", number_of_nodes,
                 ") > Data Size (", size(adata, 2), ")")
         return nothing
@@ -163,7 +171,74 @@ function get_h5_nodes(data_file_path::String;
     return nodes
 end
 
+"""
+    get_nodes_adaptive(data_file_path::String; <keyword arguments>)
 
+Gets an array of all Nodes from an HDF5 file or a CSV file, based on the input
+arguments.
+
+Arguments:
+* `data_file_path`: path to the h5 data file
+* `data_path=/X`: HDF5 dataset containing the list of gene identifiers
+* `var_path=/var/gene_ids`: HDF5 dataset containing the list of gene identifiers
+* `discretizer="bayesian_blocks"`: algorithm for discretizing the data
+* `estimator="maximum_likelihood"`: algorithm for estimating probabilities
+* `number_of_bins=10`: will be overwritten if using "bayesian_blocks"
+* `number_of_nodes=0`: number of genes to select for network construction
+* `round_digits=nothing`: how many digits to round up the
+* `use_h5=false`: set true to select the `h5` interface
+
+The "maximum_likelihood" estimator is recommended for PUC and PIDC.
+"""
+function get_nodes_adaptive(data_file_path::String;
+                            data_path::String = "/X",
+                            var_path::String = "/var/gene_ids",
+                            transpose_input::Bool = false,
+                            discretizer::String = "bayesian_blocks",
+                            estimator::String = "maximum_likelihood",
+                            number_of_bins::Int = 10,
+                            number_of_nodes::Int = 0,
+                            round_digits::Union{Nothing, Int} = nothing,
+                            use_h5::Bool = false)
+    # load input file
+    if use_h5
+        println("Loading HDF5 dataset :: ", data_file_path,
+                " w. ", number_of_nodes, " genes." )
+        @showtime gene_nodes = get_h5_nodes(
+            data_file_path,
+            data_path=data_path,
+            var_path=var_path,
+            transpose_input=transpose_input,
+            discretizer=discretizer,
+            estimator=estimator,
+            number_of_bins=number_of_bins,
+            number_of_nodes=number_of_nodes,
+            round_digits=round_digits
+        );
+    elseif endswith(data_file_path, ".h5ad")
+        println("Loading Anndata dataset :: ", data_file_path,
+                " w. ", number_of_nodes, " genes." )
+        @showtime gene_nodes = get_h5ad_nodes(
+            data_file_path,
+            discretizer=discretizer,
+            estimator=estimator,
+            number_of_bins=number_of_bins,
+            number_of_nodes=number_of_nodes,
+            round_digits=round_digits
+        );
+    else
+        println("Loading csv dataset :: ", data_file_path)
+        @showtime gene_nodes = get_nodes(
+            data_file_path,
+            discretizer=discretizer,
+            estimator=estimator,
+            number_of_bins=number_of_bins,
+            round_digits=round_digits,
+        );
+    end
+
+    return gene_nodes
+end
 
 """
     write_network_file(file_path::String, inferred_network::InferredNetwork)

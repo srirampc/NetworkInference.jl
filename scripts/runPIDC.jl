@@ -1,6 +1,6 @@
 using ArgParse
 
-function parse_commandline()
+function parse_commandline()::Dict{String,Any}
     argpv = ArgParseSettings()
 
     @add_arg_table argpv begin
@@ -40,7 +40,7 @@ function parse_commandline()
     return parse_args(argpv)
 end
 
-input_args = parse_commandline()
+const input_args::Dict{String, Any} = parse_commandline()
 println("Running with Input Args :: ", input_args)
 
 dataset_file = input_args["input_file"]
@@ -64,28 +64,17 @@ end
 import NetworkInference
 import LightGraphs
 
-# load input file
-if h5_flag
-    println("Loading HDF5 dataset :: ", dataset_file,
-            " w. ", num_genes, " genes." )
-    @time genes = NetworkInference.get_h5_nodes(dataset_file,
-                                                data_path=data_path,
-                                                var_path=var_path,
-                                                transpose_input=input_args["transpose"],
-                                                number_of_nodes=num_genes,
-                                                round_digits=round_digits);
-elseif endswith(dataset_file, ".h5ad")
-    println("Loading Anndata dataset :: ", dataset_file,
-            " w. ", num_genes, " genes." )
-    @time genes = NetworkInference.get_h5ad_nodes(dataset_file,
-                                                  number_of_nodes=num_genes,
-                                                  round_digits=round_digits);
-else
-    println("Loading csv dataset :: ", dataset_file)
-    @time genes = NetworkInference.get_nodes(dataset_file,
-                                             round_digits=round_digits);
-end
- 
+# Build nodes
+@showtime genes = NetworkInference.get_nodes_adaptive(
+    dataset_file,
+    data_path=data_path,
+    var_path=var_path,
+    transpose_input=input_args["transpose"],
+    number_of_nodes = num_genes,
+    round_digits = round_digits,
+    use_h5 = h5_flag,
+)
+
 # generate network
 if r_context == "puc"
     algorithm = NetworkInference.PUCNetworkInference()
@@ -100,8 +89,7 @@ end
 
 println("Building Network for dataset :: ", dataset_file)
 @time network = NetworkInference.InferredNetwork(algorithm, genes);
- 
 
-# write output file 
+# write output file
 println("Writing Network to file :: ", output_file)
 NetworkInference.write_network_file(output_file, network);

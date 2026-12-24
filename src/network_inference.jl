@@ -104,6 +104,42 @@ function get_node_pairs(nodes, number_of_nodes, estimator, base)
 
 end
 
+# Gets the proportional unique contribution from given pairs of Nodes and node probabilities.
+function node_pairs_puc_scores(node_pairs::Array{NodePair}, node_probabilities::Vector{Array{Float64}}, number_of_nodes::Int, base)
+    function increment_puc_scores(x, z, mi, redundancy, puc_scores)
+        puc_score = (mi - redundancy) / mi
+        #println(x, ",", z, ",", mi, ",", redundancy, ",", puc_score)
+        puc_score = isfinite(puc_score) && puc_score >= 0 ? puc_score : zero(puc_score)
+        puc_scores[x, z] += puc_score
+        puc_scores[z, x] += puc_score
+    end
+
+    function get_puc(target_probabilities, source1_target, source2_target, x, y, z, puc_scores)
+        redundancy = apply_redundancy_formula(
+            target_probabilities,
+            source1_target.si,
+            source2_target.si,
+            base
+        )
+        increment_puc_scores(x, z, source1_target.mi, redundancy, puc_scores)
+        increment_puc_scores(y, z, source2_target.mi, redundancy, puc_scores)
+    end
+
+    puc_scores = SharedArray{Float64}(number_of_nodes, number_of_nodes)
+    println("Computing PUC values...")
+    @sync @distributed for i in 1 : number_of_nodes
+        for j in i+1 : number_of_nodes
+            for k in j+1 : number_of_nodes
+                get_puc(node_probabilities[k], node_pairs[i, k], node_pairs[j, k], i, j, k, puc_scores)
+                get_puc(node_probabilities[j], node_pairs[i, j], node_pairs[k, j], i, k, j, puc_scores)
+                get_puc(node_probabilities[i], node_pairs[j, i], node_pairs[k, i], j, k, i, puc_scores)
+            end
+        end
+    end
+
+    return puc_scores
+end
+
 # Gets the proportional unique contribution between all pairs of Nodes.
 function get_puc_scores(nodes, number_of_nodes, estimator, base)
 

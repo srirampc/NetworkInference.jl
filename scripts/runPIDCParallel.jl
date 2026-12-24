@@ -52,6 +52,7 @@ h5_flag = input_args["hdf5"]
 env_name = input_args["env"]
 round_digits = input_args["round_digits"]
 r_context = input_args["context"]
+transpose_input=input_args["transpose"]
 
 @everywhere env_name = $env_name
 @everywhere dataset_file = $dataset_file
@@ -59,9 +60,10 @@ r_context = input_args["context"]
 @everywhere data_path = $data_path
 @everywhere var_path = $var_path
 @everywhere num_genes = $num_genes
-@everywhere h5_flag = $h5_flag 
-@everywhere round_digits = $round_digits 
-@everywhere r_context = $r_context 
+@everywhere h5_flag = $h5_flag
+@everywhere round_digits = $round_digits
+@everywhere r_context = $r_context
+@everywhere transpose_input = $transpose_input
 
 # if given, third argument is environment
 if !isnothing(env_name)
@@ -75,31 +77,20 @@ end
 import NetworkInference
 import LightGraphs
 
-# load input file
-if h5_flag
-    println("Loading HDF5 dataset :: ", dataset_file,
-            " w. ", num_genes, " genes." )
-    println("Bulding nodes...")
-    genes = @time NetworkInference.get_h5_nodes(dataset_file,
-                                                data_path=data_path,
-                                                var_path=var_path,
-                                                transpose_input=input_args["transpose"],
-                                                number_of_nodes=num_genes,
-                                                round_digits=round_digits);
-elseif endswith(dataset_file, ".h5ad")
-    println("Loading Anndata dataset :: ", dataset_file,
-            " w. ", num_genes, " genes." )
-    println("Bulding nodes...")
-    genes = @time NetworkInference.get_h5ad_nodes(dataset_file,
-                                                  number_of_nodes=num_genes,
-                                                  round_digits=round_digits);
-else
-    println("Loading csv dataset :: ", dataset_file)
-    println("Bulding nodes...")
-    genes = @time NetworkInference.get_nodes(dataset_file,
-                                             round_digits=round_digits);
-end
- 
+println("Loading dataset :: ", dataset_file, " w. ", num_genes, " genes." )
+println("Bulding nodes...")
+# load input file and build nodes
+# Build nodes
+@showtime genes = NetworkInference.get_nodes_adaptive(
+    dataset_file,
+    data_path=data_path,
+    var_path=var_path,
+    transpose_input=transpose_input,
+    number_of_nodes = num_genes,
+    round_digits = round_digits,
+    use_h5 = h5_flag,
+)
+
 # generate network
 println("Building Network h5ad dataset :: ", dataset_file)
 
@@ -116,8 +107,8 @@ end
 println("Running Network...")
 network = @time NetworkInference.InferredNetwork(algorithm, genes);
 println("... Network Construction Compeleted.")
- 
 
-# write output file 
+
+# write output file
 println("Writing Network to file :: ", output_file)
 NetworkInference.write_network_file(output_file, network);
